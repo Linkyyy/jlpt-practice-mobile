@@ -41,5 +41,5 @@ adb install -r android/build/JLPTPractice.apk
 ## 构建与发布
 
 - [Android 工作流](https://github.com/Linkyyy/jlpt-practice-mobile/actions/workflows/android.yml)运行站点导航和导出测试，再生成独立测试签名的 APK。每次运行使用新的临时密钥。
-- [iOS 工作流](https://github.com/Linkyyy/jlpt-practice-mobile/actions/workflows/ios.yml)在 macOS 上编译模拟器和真机版本。发布 GitHub Release 后会附加模拟器压缩包和未签名 IPA。Android 包由维护者单独上传，以保留同一签名。
+- [iOS 工作流](https://github.com/Linkyyy/jlpt-practice-mobile/actions/workflows/ios.yml)在 macOS 上编译模拟器和真机版本。发布 GitHub Release 后会附加模拟器压缩包和未签名 IPA。发布前将已签名、已验证的 APK 及其 `SHA256SUMS` 放入 `downloads/v版本号/`。Android 工作流会核对校验和及 APK 签名，然后把同一份文件附加到对应的 Release。
 - 更换站点域名时同步更新 Android 的 `Site.java`、`android/tests/` 和 iOS 的 `PracticeController.swift`。站点地址只允许 HTTPS。
