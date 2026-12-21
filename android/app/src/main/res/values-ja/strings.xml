@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">JLPT Practice</string>
+    <string name="unavailable">練習を開けません</string>
+    <string name="check_network">通信環境を確認し、もう一度お試しください。</string>
+    <string name="retry">再読み込み</string>
+    <string name="close">閉じる</string>
+    <string name="export_failed">保存できません。ブラウザからお試しください。</string>
+    <string name="no_browser">このリンクを開くアプリがありません。</string>
+</resources>

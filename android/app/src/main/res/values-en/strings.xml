@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">JLPT Practice</string>
+    <string name="unavailable">Practice is unavailable</string>
+    <string name="check_network">Check your connection or try again later.</string>
+    <string name="retry">Try again</string>
+    <string name="close">Close</string>
+    <string name="export_failed">Unable to save. Try exporting in your browser.</string>
+    <string name="no_browser">No app can open this link.</string>
+</resources>
