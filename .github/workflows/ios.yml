@@ -1,0 +1,134 @@
+name: iOS
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+    inputs:
+      sign_adhoc:
+        description: 'Also export an Ad Hoc IPA for registered devices (default branch only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: ios/JLPTPractice.xcodeproj
+  SCHEME: JLPTPractice
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build simulator and unsigned device apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          for sdk in iphonesimulator iphoneos; do
+            if [[ "$sdk" == iphoneos ]]; then
+              options=(-destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO)
+              label=device-unsigned
+            else
+              options=(-destination "generic/platform=iOS Simulator" CODE_SIGN_IDENTITY=-)
+              label=simulator
+            fi
+            xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+              -sdk "$sdk" -derivedDataPath "$RUNNER_TEMP/DerivedData" "${options[@]}" build
+            app="$RUNNER_TEMP/DerivedData/Build/Products/Release-$sdk/$SCHEME.app"
+            test -x "$app/$SCHEME"
+            plutil -lint "$app/Info.plist"
+            ditto -c -k --keepParent "$app" "$SCHEME-$label.zip"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: JLPTPractice-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: JLPTPractice-device-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  adhoc:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.sign_adhoc && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: macos-15
+    timeout-minutes: 20
+    environment: ios-adhoc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign and export for registered devices
+        shell: bash
+        env:
+          CERT: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          : "${CERT:?Set IOS_DISTRIBUTION_P12_BASE64}" "${PASSWORD:?Set IOS_P12_PASSWORD}" "${PROFILE:?Set IOS_ADHOC_PROFILE_BASE64}"
+          umask 077
+          tmp=$(mktemp -d "$RUNNER_TEMP/ios-sign.XXXXXX")
+          chain="$tmp/build.keychain-db"
+          cleanup() {
+            security delete-keychain "$chain" 2>/dev/null || true
+            if [[ -n "${installed:-}" ]]; then rm -f "$installed"; fi
+            rm -rf "$tmp"
+          }
+          trap cleanup EXIT
+          printf '%s' "$CERT" | base64 -D > "$tmp/certificate.p12"
+          printf '%s' "$PROFILE" | base64 -D > "$tmp/profile.mobileprovision"
+          unset CERT PROFILE
+          security cms -D -i "$tmp/profile.mobileprovision" > "$tmp/profile.plist"
+          uuid=$(plutil -extract UUID raw "$tmp/profile.plist")
+          team=$(plutil -extract TeamIdentifier.0 raw "$tmp/profile.plist")
+          plutil -extract ProvisionedDevices.0 raw "$tmp/profile.plist" >/dev/null
+          test "$(plutil -extract Entitlements.get-task-allow raw "$tmp/profile.plist")" = false
+          [[ "$uuid" =~ ^[0-9A-Fa-f-]{36}$ ]]
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          installed="$profiles/$uuid.mobileprovision"
+          cp "$tmp/profile.mobileprovision" "$installed"
+
+          key=$(openssl rand -hex 24)
+          security create-keychain -p "$key" "$chain"
+          security unlock-keychain -p "$key" "$chain"
+          security import "$tmp/certificate.p12" -k "$chain" -P "$PASSWORD" -T /usr/bin/codesign
+          unset PASSWORD
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$key" "$chain" >/dev/null
+          security list-keychains -d user -s "$chain" "$HOME/Library/Keychains/login.keychain-db"
+
+          archive="$tmp/$SCHEME.xcarchive"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$archive" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY='Apple Distribution' \
+            PROVISIONING_PROFILE_SPECIFIER="$uuid" archive
+          bundle=$(plutil -extract CFBundleIdentifier raw "$archive/Products/Applications/$SCHEME.app/Info.plist")
+          python3 - "$team" "$bundle" "$uuid" "$tmp/ExportOptions.plist" <<'PY'
+          import plistlib, sys
+          team, bundle, uuid, path = sys.argv[1:]
+          with open(path, "wb") as out:
+              plistlib.dump(dict(method="release-testing", signingStyle="manual", teamID=team,
+                                 provisioningProfiles={bundle: uuid}), out)
+          PY
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath "$tmp/export" \
+            -exportOptionsPlist "$tmp/ExportOptions.plist"
+          cp "$tmp/export/"*.ipa "$SCHEME-adhoc.ipa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: JLPTPractice-adhoc.ipa
+          if-no-files-found: error
+          retention-days: 3
