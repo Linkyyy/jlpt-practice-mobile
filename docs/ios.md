@@ -19,12 +19,12 @@
 | 文件 | 用途 |
 | --- | --- |
 | `JLPTPractice-simulator.zip` | 在 Apple 芯片 Mac 上解压，将 `JLPTPractice.app` 拖到已启动的 iOS 模拟器。 |
-| `JLPTPractice-device-unsigned.zip` | 未签名的真机编译结果，仅供检查或后续签名，无法直接安装。 |
+| `JLPTPractice-device-unsigned.ipa` | 未签名的真机编译结果，仅供检查或后续签名，无法直接安装。 |
 | `JLPTPractice-adhoc.ipa` | 仅手动启用签名后生成，可安装到描述文件列出的真机。 |
 
 ## 可选的 Ad Hoc 签名
 
-需要 Apple Developer Program 会员资格。若只在自己的手机上测试，直接按上方 Xcode 步骤操作即可。
+签名任务仅在私有仓库运行，以保护已登记的设备标识。当前公开仓库可在本机用 Xcode 签名，或将项目复制到私有仓库后使用此工作流。需要 Apple Developer Program 会员资格。若只在自己的手机上测试，直接按上方 Xcode 步骤操作即可。
 
 1. 在 Apple Developer 网站注册要使用的 App ID 和测试设备，生成 **Apple Distribution** 证书和匹配的 **Ad Hoc** 描述文件。App ID 须与项目的 Bundle Identifier 一致。
 2. 在 Mac 的钥匙串中将该证书连同私钥导出为设有密码的 `.p12` 文件。

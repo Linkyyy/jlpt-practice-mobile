@@ -20,13 +20,12 @@ jobs:
           persist-credentials: false
       - name: Test navigation and file export
         run: ./android/tests/run.sh
-      - name: Install Android SDK and build a test APK
+      - name: Build a test APK with the installed Android SDK
         shell: bash
         run: |
           set -euo pipefail
-          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           ./android/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
